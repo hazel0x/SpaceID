@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Space ID</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #1a202c;
+            color: #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+        }
+
+        /* Custom hex shape using clip-path */
+        .hex {
+            position: relative;
+            width: 100px; /* Adjust size as needed */
+            height: 115.47px; /* Hex height is width * (sqrt(3)/2) * 2 */
+            clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s ease-in-out;
+        }
+
+        .hex-row {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        /* The margin-left value is half the hex width to create the honeycomb offset */
+        .hex-row:nth-child(even) {
+            margin-left: 50px; 
+        }
+
+        /* The vertical spacing is calculated to ensure hex rows fit snugly */
+        .hex-row:not(:first-child) {
+            margin-top: -30px; 
+        }
+        
+        .resource-icon {
+            font-size: 2.5rem;
+            line-height: 1;
+        }
+
+        .dice-number {
+            font-size: 1.5rem;
+            font-weight: bold;
+            background-color: rgba(255, 255, 255, 0.8);
+            color: #333;
+            border-radius: 9999px; /* A large value for a perfect circle */
+            padding: 0.25rem 0.75rem;
+            border: 2px solid #333;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+            margin-top: 0.5rem;
+        }
+
+        /* Color classes for resources */
+        .mountain { background-color: #b91c1c; } /* Red */
+        .sea { background-color: #3b82f6; } /* Blue */
+        .timber { background-color: #16a34a; } /* Green */
+        .sand { background-color: #f59e0b; } /* Orange */
+
+        /* Player rocket slots */
+        .slot {
+            height: 40px;
+            border: 2px dashed #9ca3af;
+            border-radius: 0.5rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: background-color 0.3s ease;
+        }
+
+        .dice {
+            width: 50px;
+            height: 50px;
+            background-color: white;
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2rem;
+            color: #333;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.2);
+        }
+
+        .roll-btn {
+            background-image: linear-gradient(to right, #6d28d9, #8b5cf6);
+            box-shadow: 0 4px 15px rgba(109, 40, 217, 0.4);
+        }
+        .roll-btn:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(109, 40, 217, 0.6);
+        }
+        .roll-btn:active:not(:disabled) {
+            transform: translateY(0);
+            box-shadow: 0 2px 5px rgba(109, 40, 217, 0.4);
+        }
+        .roll-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .active-player {
+            border: 4px solid #6ee7b7;
+            box-shadow: 0 0 20px #6ee7b7;
+        }
+
+        .win-message {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(26, 32, 44, 0.9);
+            padding: 2rem 4rem;
+            border-radius: 1rem;
+            border: 4px solid #fcd34d;
+            z-index: 100;
+            text-align: center;
+            font-size: 2rem;
+            font-weight: bold;
+        }
+
+        /* Styles for the visual rocket tracker */
+        .rocket-segment {
+            width: 80px;
+            height: 80px;
+            background-color: #374151; /* Grayed out color */
+            margin-bottom: -1px; /* Overlap to create a single shape */
+        }
+        .rocket-cockpit {
+            width: 80px;
+            height: 80px;
+            background-color: #374151;
+            clip-path: polygon(50% 0%, 100% 100%, 0% 100%);
+            border-top-left-radius: 10px;
+            border-top-right-radius: 10px;
+        }
+        .rocket-body {
+            width: 80px;
+            height: 80px;
+            background-color: #374151;
+        }
+        .rocket-engine {
+            width: 80px;
+            height: 80px;
+            background-color: #374151;
+            clip-path: polygon(50% 100%, 0% 0%, 100% 0%);
+            border-bottom-left-radius: 10px;
+            border-bottom-right-radius: 10px;
+        }
+        .segment-built {
+            background-color: #4ade80;
+            border: 2px solid #166534;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white flex flex-col items-center p-6">
+    <!-- Win Message Modal -->
+    <div id="win-message-modal" class="hidden win-message">
+        <span id="win-message-text"></span>
+        <button id="resetGameBtn" class="mt-6 py-2 px-4 bg-purple-600 hover:bg-purple-700 text-white font-bold rounded-full">
+            Play Again
+        </button>
+    </div>
+
+    <!-- Main Game Container -->
+    <div class="flex flex-col lg:flex-row items-start justify-center gap-12 max-w-7xl w-full">
+        
+        <!-- Game Title and UI -->
+        <div class="text-center mb-8 lg:mb-0 w-full lg:max-w-md">
+            <h1 class="text-5xl font-bold text-yellow-300 drop-shadow-lg">Space ID</h1>
+            <p class="text-xl mt-2 text-gray-300">A board game for building your rocket!</p>
+
+            <!-- Dice Roller UI -->
+            <div class="mt-8 p-6 bg-gray-800 rounded-xl shadow-lg border border-gray-700 w-full">
+                <h2 class="text-2xl font-bold text-sky-400 mb-4">Dice Roller</h2>
+                <div class="flex flex-col items-center gap-4">
+                    <div class="flex gap-4 mb-4">
+                        <div id="dice1" class="dice">--</div>
+                        <div id="dice2" class="dice">--</div>
+                    </div>
+                    <div id="rollResult" class="text-3xl font-bold text-center text-white min-h-[40px] mb-2">Total: --</div>
+                    <div id="disasterResult" class="text-xl text-center font-bold text-red-400 min-h-[30px]"></div>
+                    <button id="rollDiceBtn" class="roll-btn w-full py-3 px-6 text-white font-bold text-lg rounded-full shadow-lg transition transform">
+                        Roll
+                    </button>
+                </div>
+            </div>
+
+            <!-- Game Rules -->
+            <div class="mt-6 p-6 bg-gray-800 rounded-xl shadow-lg border border-gray-700 w-full">
+                <h2 class="text-2xl font-bold text-indigo-400 mb-4">Game Rules</h2>
+                <ul class="text-left space-y-2 text-gray-300">
+                    <li>🎲 Roll 2 dice to get resources from tiles with the matching number.</li>
+                    <li>If you roll a 7, you roll a custom <strong>Disaster Die</strong> instead of collecting resources.</li>
+                    <li>Build your rocket by collecting resources:</li>
+                    <ul class="ml-4 list-disc text-sm">
+                        <li><strong>Engine:</strong> 2 Timber + 1 Mountain</li>
+                        <li><strong>Body:</strong> 2 Sea + 1 Timber</li>
+                        <li><strong>Cockpit:</strong> 1 Sand + 2 Mountains</li>
+                    </ul>
+                    <li>The first player to complete their rocket wins!</li>
+                </ul>
+                <button id="startGameBtn" class="mt-6 w-full py-3 px-6 bg-purple-600 hover:bg-purple-700 text-white font-bold text-lg rounded-full shadow-lg transition transform hover:scale-105">
+                    Start New Game
+                </button>
+            </div>
+        </div>
+
+        <!-- Hex Board Container -->
+        <div class="flex flex-col items-center relative">
+            <div id="hex-board" class="flex flex-col items-center">
+                <!-- Hex tiles will be dynamically generated here -->
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Player Boards Container -->
+    <div class="mt-12 w-full max-w-7xl">
+        <h2 class="text-3xl font-bold text-center text-teal-400 mb-6">Player Rocket Boards</h2>
+        <div id="player-boards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <!-- Player boards will be dynamically generated here -->
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            const boardContainer = document.getElementById('hex-board');
+            const playerBoardsContainer = document.getElementById('player-boards');
+            const startGameBtn = document.getElementById('startGameBtn');
+            const rollDiceBtn = document.getElementById('rollDiceBtn');
+            const dice1El = document.getElementById('dice1');
+            const dice2El = document.getElementById('dice2');
+            const rollResultEl = document.getElementById('rollResult');
+            const disasterResultEl = document.getElementById('disasterResult');
+            const winMessageModal = document.getElementById('win-message-modal');
+            const winMessageText = document.getElementById('win-message-text');
+            const resetGameBtn = document.getElementById('resetGameBtn');
+
+            let players = [];
+            let currentPlayerIndex = 0;
+            let gameEnded = false;
+
+            // Resource and Game Data
+            const resources = {
+                'Mountain': { count: 8, color: 'bg-red-700', icon: '🏔️' },
+                'Sea': { count: 5, color: 'bg-blue-700', icon: '🌊' },
+                'Timber': { count: 4, color: 'bg-green-700', icon: '🌲' },
+                'Sand': { count: 2, color: 'bg-yellow-600', icon: '🏜️' }
+            };
+
+            const diceNumbers = [
+                2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12
+            ];
+
+            const disasterOutcomes = [
+                'Solar Flare: Lose 1 Timber',
+                'Asteroid Shower: Lose 1 Mountain',
+                'Cosmic Storm: Lose 1 Sea',
+                'Black Hole: Lose 1 random resource',
+                'Gravitational Anomaly: Take an extra turn',
+                'Warp Drive Malfunction: All players roll a die, high roll gets 1 extra resource'
+            ];
+            
+            const rocketCosts = {
+                Cockpit: { Sand: 1, Mountain: 2 },
+                Body: { Sea: 2, Timber: 1 },
+                Engine: { Timber: 2, Mountain: 1 }
+            };
+
+            // Helper function to shuffle an array
+            function shuffle(array) {
+                for (let i = array.length - 1; i > 0; i--) {
+                    const j = Math.floor(Math.random() * (i + 1));
+                    [array[i], array[j]] = [array[j], array[i]];
+                }
+                return array;
+            }
+
+            function createBoard() {
+                boardContainer.innerHTML = '';
+                
+                const resourcesToPlace = [];
+                for (const res in resources) {
+                    // Do not add Sand to the general pool for random placement
+                    if (res !== 'Sand') {
+                        for (let i = 0; i < resources[res].count; i++) {
+                            resourcesToPlace.push(res);
+                        }
+                    } else {
+                        // Add one Sand tile for random placement. The other one is fixed in the center.
+                        resourcesToPlace.push(res);
+                    }
+                }
+                shuffle(resourcesToPlace);
+            
+                const sandNumbers = shuffle([2, 12]);
+                const otherNumbers = shuffle(diceNumbers.filter(n => n !== 2 && n !== 12));
+                let sandIndex = 0;
+                let otherIndex = 0;
+            
+                const hexLayout = [3, 4, 5, 4, 3];
+                
+                let tileIndex = 0;
+                hexLayout.forEach((count, rowIndex) => {
+                    const row = document.createElement('div');
+                    row.className = 'hex-row flex';
+                    
+                    for (let i = 0; i < count; i++) {
+                        const hex = document.createElement('div');
+                        hex.className = 'hex rounded-lg border-2 border-gray-900';
+                        
+                        let resourceName;
+                        let number;
+            
+                        // Check for the center tile (third row, third tile)
+                        if (rowIndex === 2 && i === 2) {
+                            resourceName = 'Sand';
+                            number = sandNumbers[0]; // Assign one of the special numbers
+                        } else {
+                            resourceName = resourcesToPlace.pop();
+                            if (resourceName === 'Sand') {
+                                number = sandNumbers[1]; // Assign the other special number
+                            } else {
+                                number = otherNumbers[otherIndex++];
+                            }
+                        }
+                        
+                        let color = resources[resourceName].color;
+                        let icon = resources[resourceName].icon;
+            
+                        hex.classList.add(color, resourceName.toLowerCase());
+                        hex.dataset.resource = resourceName;
+                        if (number) hex.dataset.number = number;
+                        
+                        hex.innerHTML = `
+                            <div class="flex flex-col items-center text-center p-2">
+                                <div class="resource-icon text-5xl">${icon}</div>
+                                <span class="text-xl font-bold mt-2">${resourceName}</span>
+                            </div>
+                            <div class="dice-number">${number}</div>
+                        `;
+                        
+                        row.appendChild(hex);
+                        tileIndex++;
+                    }
+                    boardContainer.appendChild(row);
+                });
+            }
+
+            function initializePlayers() {
+                players = [];
+                for (let i = 0; i < 4; i++) {
+                    players.push({
+                        name: `Player ${i + 1}`,
+                        resources: { Timber: 0, Sea: 0, Mountain: 0, Sand: 0 },
+                        rocketParts: { Cockpit: false, Body: false, Engine: false }
+                    });
+                }
+                currentPlayerIndex = 0;
+                updatePlayerBoards();
+                highlightCurrentPlayer();
+            }
+
+            function updatePlayerBoards() {
+                playerBoardsContainer.innerHTML = '';
+                players.forEach((player, index) => {
+                    const isCurrentPlayer = index === currentPlayerIndex;
+                    const board = document.createElement('div');
+                    board.id = `player-board-${index}`;
+                    board.className = `bg-gray-800 p-6 rounded-2xl shadow-xl border border-gray-700 transition-all ${isCurrentPlayer ? 'active-player' : ''}`;
+                    
+                    const resourceIcons = {
+                        Timber: '🌲', Sea: '🌊', Mountain: '🏔️', Sand: '🏜️'
+                    };
+                    
+                    let resourceHtml = '';
+                    for (const res in player.resources) {
+                        resourceHtml += `
+                            <div class="flex items-center gap-2 text-lg">
+                                <span>${resourceIcons[res]}</span>
+                                <span class="font-bold">${res}:</span>
+                                <span class="res-count" data-res="${res}">${player.resources[res]}</span>
+                            </div>
+                        `;
+                    }
+
+                    let partsHtml = '';
+                    const partOrder = ['Cockpit', 'Body', 'Engine'];
+
+                    partOrder.forEach(part => {
+                        const isBuilt = player.rocketParts[part];
+                        const partClass = `rocket-${part.toLowerCase()}`;
+                        partsHtml += `
+                            <div class="bg-gray-900 p-4 rounded-xl border border-gray-700 flex flex-col items-center">
+                                <p class="font-bold text-lg text-red-300">${part}</p>
+                                <p class="text-sm text-gray-400">Costs: ${Object.entries(rocketCosts[part]).map(([res, count]) => `${count} ${resourceIcons[res]}`).join(' + ')}</p>
+                                <div class="${partClass} rocket-segment mt-2 ${isBuilt ? 'segment-built' : ''}" data-part="${part}"></div>
+                                <button class="purchase-btn mt-2 py-1 px-4 bg-lime-600 hover:bg-lime-700 rounded-full text-sm disabled:opacity-50 disabled:cursor-not-allowed" data-part="${part}" ${isBuilt || !isCurrentPlayer ? 'disabled' : ''}>
+                                    Purchase
+                                </button>
+                                <div class="purchase-message text-sm text-red-400 mt-1 min-h-[1.25rem]"></div>
+                            </div>
+                        `;
+                    });
+
+                    board.innerHTML = `
+                        <h3 class="text-2xl font-bold text-center text-sky-400 mb-4">${player.name}</h3>
+                        <div class="flex flex-col gap-2 mb-4 p-4 bg-gray-900 rounded-lg border border-gray-700">
+                            <h4 class="text-xl font-bold text-gray-300">Resources</h4>
+                            ${resourceHtml}
+                        </div>
+                        <div class="flex flex-col gap-4">
+                            ${partsHtml}
+                        </div>
+                    `;
+                    playerBoardsContainer.appendChild(board);
+                });
+                attachPurchaseListeners();
+            }
+
+            function attachPurchaseListeners() {
+                document.querySelectorAll('.purchase-btn').forEach(button => {
+                    button.addEventListener('click', (e) => {
+                        if (gameEnded) return;
+                        const part = e.target.dataset.part;
+                        const messageEl = e.target.closest('div').querySelector('.purchase-message');
+                        const player = players[currentPlayerIndex];
+
+                        let canPurchase = true;
+                        for (const res in rocketCosts[part]) {
+                            if (player.resources[res] < rocketCosts[part][res]) {
+                                canPurchase = false;
+                                break;
+                            }
+                        }
+
+                        if (canPurchase) {
+                            for (const res in rocketCosts[part]) {
+                                player.resources[res] -= rocketCosts[part][res];
+                            }
+                            player.rocketParts[part] = true;
+                            messageEl.textContent = '';
+                            updatePlayerBoards();
+                            checkWinCondition();
+                        } else {
+                            messageEl.textContent = 'Not enough resources!';
+                            setTimeout(() => messageEl.textContent = '', 2000); // Clear message after 2 seconds
+                        }
+                    });
+                });
+            }
+
+            function rollDice() {
+                if (gameEnded) return;
+
+                const roll1 = Math.floor(Math.random() * 6) + 1;
+                const roll2 = Math.floor(Math.random() * 6) + 1;
+                const total = roll1 + roll2;
+
+                dice1El.textContent = roll1;
+                dice2El.textContent = roll2;
+                rollResultEl.textContent = `Total: ${total}`;
+                disasterResultEl.textContent = '';
+                rollDiceBtn.disabled = true;
+
+                if (total === 7) {
+                    rollDisasterDie();
+                    setTimeout(endTurn, 2000);
+                } else {
+                    giveResources(total);
+                    setTimeout(endTurn, 2000);
+                }
+            }
+            
+            function giveResources(total) {
+                document.querySelectorAll('.hex').forEach(hex => {
+                    if (parseInt(hex.dataset.number) === total) {
+                        const resource = hex.dataset.resource;
+                        // Only give the resource to the current player
+                        players[currentPlayerIndex].resources[resource]++;
+                    }
+                });
+                updatePlayerBoards();
+            }
+
+            function rollDisasterDie() {
+                const outcomeIndex = Math.floor(Math.random() * disasterOutcomes.length);
+                const outcome = disasterOutcomes[outcomeIndex];
+                disasterResultEl.textContent = `Disaster! ${outcome}`;
+            }
+
+            function endTurn() {
+                if (gameEnded) return;
+                currentPlayerIndex = (currentPlayerIndex + 1) % players.length;
+                highlightCurrentPlayer();
+                rollDiceBtn.disabled = false;
+            }
+
+            function highlightCurrentPlayer() {
+                document.querySelectorAll('.active-player').forEach(el => el.classList.remove('active-player'));
+                document.getElementById(`player-board-${currentPlayerIndex}`).classList.add('active-player');
+                updatePlayerBoards(); // Re-render to enable correct buttons
+            }
+
+            function checkWinCondition() {
+                const player = players[currentPlayerIndex];
+                if (player.rocketParts.Engine && player.rocketParts.Body && player.rocketParts.Cockpit) {
+                    gameEnded = true;
+                    winMessageText.textContent = `🚀 ${player.name} has completed their rocket and wins the game!`;
+                    winMessageModal.classList.remove('hidden');
+                    rollDiceBtn.disabled = true;
+                }
+            }
+
+            function resetGame() {
+                winMessageModal.classList.add('hidden');
+                gameEnded = false;
+                createBoard();
+                initializePlayers();
+                rollDiceBtn.disabled = false;
+                rollResultEl.textContent = 'Total: --';
+                disasterResultEl.textContent = '';
+                dice1El.textContent = '--';
+                dice2El.textContent = '--';
+            }
+
+            // Initial setup
+            createBoard();
+            initializePlayers();
+
+            // Button listeners
+            startGameBtn.addEventListener('click', resetGame);
+            rollDiceBtn.addEventListener('click', rollDice);
+            resetGameBtn.addEventListener('click', resetGame);
+        });
+    </script>
+</body>
+</html>
